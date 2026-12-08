@@ -1,38 +1,15 @@
-# Gomoku
+# Gomoku and N-puzzle
 
-A local 19×19 Gomoku game.
+Two learning projects about search algorithms. Gomoku explores how to choose a move when an opponent can respond. N-puzzle explores how to find a shortest path to a known goal.
 
-## Build and play
+## Gomoku
 
-Use a C++20 compiler, Make, pkg-config, and the Qt 6 Widgets development package. The headless UI tests also use Qt 6 Test.
+A C++ desktop game with a Qt interface. Players take turns placing stones on a 19×19 board and can capture pairs of opposing stones. The computer uses negamax, a form of minimax, to look ahead at both players' choices. Alpha-beta pruning skips branches that cannot change the decision, and iterative deepening lets the computer keep its best move so far as it searches deeper.
 
-```sh
-make
-./Gomoku
-make test
-make benchmark
-```
+[Explore Gomoku](gomoku/README.md)
 
-The game opens in human vs. computer mode. Use **New game** to choose two players, an opening, or custom rules. Place stones by clicking an intersection or by using the arrow keys and Enter. In two-player mode, **Suggest move** marks a legal move for the current player. The AI timer updates during the search and shows the elapsed time afterward. **Search details** shows the completed depth, nodes, evaluation, and principal variation.
+## N-puzzle
 
-## Rules for the project
+A Python solver for sliding-tile puzzles. It checks whether a board can reach the clockwise spiral goal, then uses A* to find a shortest sequence of moves. Manhattan distance, misplaced tiles, and linear conflict provide different estimates of how many moves remain. The solver reports how many states it examines and retains so you can compare the heuristics on the same puzzle.
 
-- A placement can capture several bracketed pairs at once. A stone placed between two enemy endpoints stays on the board until the opponent actually makes a capturing move.
-- A player wins with ten captured stones or an unanswerable line of five or more. A line is provisional if one reply can capture enough stones to win or remove every qualifying line. The defender gets one turn to do so.
-- A free-three is a straight or broken three that can become four in a row with two open ends. A move that creates more than one free-three is forbidden unless it also captures a pair.
-
-## AI and peer evaluation
-
-Negamax is minimax expressed from the current player's perspective. It scores each reply from the other player's perspective and negates that score. Alpha-beta pruning skips branches when a previously examined choice already makes them irrelevant. Iterative deepening completes progressively deeper searches so a deadline can return the best result of the last completed pass.
-
-The engine maintains line bitmasks, neighborhood counts, and a hash as stones are placed and removed. A fixed-size transposition table reuses results from positions reached by different move orders. The evaluation favors open fours, broken fours, open threes, captures, and moves that threaten vulnerable pairs. Move ordering puts immediate wins and defenses first and limits lower-priority quiet moves to keep depth 10 practical. Search can continue without a transposition table if its allocation fails.
-
-Run `make benchmark` for a deterministic suite of opening, midgame, and endgame positions. It checks tactical moves, verifies that the mean stays below 500 ms, and checks that depth 10 is completed on multiple positions in the test set. A search can finish before depth 10 when it reaches a decisive result earlier. It can also stop at a shallower completed depth when it hits the time budget. The debug panel shows the actual completed depth in either case.
-
-## Bonuses
-
-1. **Custom rules** lets you toggle captures, endgame captures, and the double-three restriction.
-2. **Opening protocols** include Standard, Pro, Swap, and Swap2. In Pro, Black starts at the center, White can use any empty intersection, and Black's second stone goes outside the central 5×5. Swap and Swap2 use seat-based color choice. The project rules apply once ordinary play starts. [Pro and Swap rules](https://www.flyordie.com/gomoku/rules) · [RIF Swap2 rules](https://gomoku.renju.net/gomokurules/)
-3. **Save game**, **Open game**, and **Replay** support resuming or inspecting local games. Replay steps through the recorded game without changing the live position.
-4. **Match clocks** offer untimed play, five minutes per player, and ten minutes plus five seconds per completed turn. Clocks follow seats through color changes.
-5. **AI vs. AI** opens a spectator game with **Play**, **Pause**, and **Step** controls.
+[Explore N-puzzle](n-puzzle/README.md)
