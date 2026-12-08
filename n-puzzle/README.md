@@ -40,4 +40,6 @@ The solvability check compares the parity of the full permutation relative to th
 
 ## Reading the results
 
+In an interactive terminal, the solver animates the solution in place, shows the empty tile as a blank cell, and leaves the goal board visible beneath the search stats. Redirected output and terminals too small to fit the board list every board with `0` for the empty tile.
+
 **States selected** counts each valid selection from the open set, including the goal and any state selected again after reopening. **Peak states in memory** counts distinct discovered boards retained in the dictionary. The heap can hold multiple references to the same board. **Moves** counts transitions between the printed boards, which include the start and goal. Search time and memory depend on the scramble, so shallow scrambles make practical demonstrations for larger boards.

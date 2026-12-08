@@ -2,6 +2,12 @@
 
 import argparse
 from collections.abc import Iterable
+from itertools import cycle
+import os
+from shutil import get_terminal_size
+import sys
+from threading import Event, Thread
+from time import sleep
 
 from .board import Board, Puzzle
 from .heuristics import HEURISTICS
@@ -46,17 +52,54 @@ def _is_decimal(token: str) -> bool:
     return token.isascii() and token.isdecimal()
 
 
+def _animate_search(finished: Event) -> None:
+    for dots in cycle((".", "..", "...")):
+        print(f"\rSolving{dots:<3}", end="", file=sys.stderr, flush=True)
+        if finished.wait(0.25):
+            return
+
+
+def _search_with_progress(
+    puzzle: Puzzle, start: Board, heuristic: str, strategy: str
+) -> SearchResult | None:
+    if not sys.stderr.isatty() or os.environ.get("TERM") == "dumb":
+        return search(puzzle, start, heuristic, strategy)
+
+    finished = Event()
+    animation = Thread(target=_animate_search, args=(finished,), daemon=True)
+    animation.start()
+    try:
+        return search(puzzle, start, heuristic, strategy)
+    finally:
+        finished.set()
+        animation.join()
+        print("\r\x1b[2K", end="", file=sys.stderr, flush=True)
+
+
 def print_result(result: SearchResult, size: int) -> None:
     print(f"States selected: {result.selected}")
     print(f"Peak states in memory: {result.peak_states}")
     print(f"Moves: {len(result.path) - 1}")
     width = len(str(size * size - 1))
-    for board in result.path:
-        print()
-        for offset in range(0, len(board), size):
-            print(
-                " ".join(f"{tile:{width}d}" for tile in board[offset : offset + size])
+    animate = sys.stdout.isatty() and os.environ.get("TERM") != "dumb"
+    if animate:
+        columns, lines = get_terminal_size()
+        animate = size * (width + 1) - 1 <= columns and size < lines
+
+    for step, board in enumerate(result.path):
+        frame = "\n".join(
+            " ".join(
+                ("" if animate and tile == 0 else str(tile)).rjust(width)
+                for tile in board[offset : offset + size]
             )
+            for offset in range(0, len(board), size)
+        )
+        prefix = "\n"
+        if animate and step > 0:
+            sleep(0.2)
+            # Return to the first row and overwrite the equally sized board.
+            prefix = f"\x1b[{size}F"
+        print(prefix + frame, flush=animate)
 
 
 def main() -> int:
@@ -106,7 +149,7 @@ def main() -> int:
         puzzle = Puzzle(args.size)
         start = puzzle.scramble(args.scramble, args.seed)
 
-    result = search(puzzle, start, args.heuristic, args.search)
+    result = _search_with_progress(puzzle, start, args.heuristic, args.search)
     if result is None:
         print("Puzzle is unsolvable.")
         return 1
