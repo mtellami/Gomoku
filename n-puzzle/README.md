@@ -16,7 +16,7 @@ Use Python 3.10 or later and Make. Run `make` to build `./npuzzle`, `make test` 
 `random` starts at the goal and makes 20 legal moves by default. Use `--scramble 0` to inspect the goal. A scramble can have a shorter solution than the number of moves used to generate it.
 
 ```sh
-python3 npuzzle-gen.py 3 --solvable --iterations 30 > board.txt
+python3 assets/npuzzle-gen.py 3 --solvable --iterations 30 > board.txt
 ./npuzzle solve board.txt --heuristic misplaced
 ./npuzzle solve board.txt --search uniform-cost
 ./npuzzle solve board.txt --search greedy
@@ -33,6 +33,10 @@ The default A* search uses a min-heap ordered by moves made plus the estimated m
 - **Linear conflict** adds to Manhattan. Of the tiles already in their goal row, those that stay in the row must retain their relative order. The longest increasing subsequence of goal columns bounds how many may stay. Every remaining tile must leave and return, costing two vertical moves beyond Manhattan. Columns use the same argument for horizontal moves.
 
 The solvability check compares the parity of the full permutation relative to the snail goal with the parity of the blank's distance from its goal cell. A single swap flips the permutation parity and moves the blank to the opposite checkerboard color. Their parity relationship identifies the two reachability classes of the square sliding puzzle.
+
+## Code structure
+
+`npuzzle.py` launches the program. In `src/`, `cli.py` reads and validates input and prints results, `board.py` defines legal moves and the snail goal, `heuristics.py` estimates the distance to the goal, and `search.py` explores states and reconstructs the solution.
 
 ## Reading the results
 

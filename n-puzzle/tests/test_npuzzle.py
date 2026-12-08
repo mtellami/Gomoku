@@ -6,7 +6,10 @@ import sys
 from tempfile import TemporaryDirectory
 import unittest
 
-from npuzzle import HEURISTICS, Puzzle, parse_board, search, snail_goal
+from src.board import Puzzle, snail_goal
+from src.cli import parse_board
+from src.heuristics import HEURISTICS, linear_conflict, manhattan, misplaced
+from src.search import search
 
 
 ROOT = Path(__file__).resolve().parents[1]
@@ -93,10 +96,11 @@ class SolverTest(unittest.TestCase):
     def test_snail_goal_matches_generator(self):
         self.assertEqual(snail_goal(3), GOAL_3)
         self.assertEqual(snail_goal(4), GOAL_4)
+        generator = ROOT / "assets" / "npuzzle-gen.py"
         for size in (3, 4, 5, 17):
             with self.subTest(size=size):
                 sample = subprocess.check_output(
-                    [sys.executable, str(ROOT / "npuzzle-gen.py"), str(size), "-s", "-i", "0"],
+                    [sys.executable, str(generator), str(size), "-s", "-i", "0"],
                     text=True, timeout=5,
                 )
                 self.assertEqual(parse_board(StringIO(sample)), (size, snail_goal(size)))
@@ -168,18 +172,19 @@ class SolverTest(unittest.TestCase):
     def test_heuristics_are_admissible_on_reference_boards(self):
         overlapping = (3, 2, 1, 8, 0, 4, 7, 5, 6)
         self.assertEqual(
-            self.puzzle.linear_conflict(overlapping), self.puzzle.manhattan(overlapping) + 6
+            linear_conflict(self.puzzle, overlapping),
+            manhattan(self.puzzle, overlapping) + 6,
         )
         examples = list(self.examples_by_distance.values()) + [overlapping]
         examples += list(self.distances)[::211]
         for board in examples:
             with self.subTest(board=board):
-                misplaced = self.puzzle.misplaced(board)
-                manhattan = self.puzzle.manhattan(board)
-                conflicts = self.puzzle.linear_conflict(board)
+                misplaced_distance = misplaced(self.puzzle, board)
+                manhattan_distance = manhattan(self.puzzle, board)
+                conflicts = linear_conflict(self.puzzle, board)
                 self.assertTrue(self.puzzle.is_solvable(board))
-                self.assertLessEqual(misplaced, manhattan)
-                self.assertLessEqual(manhattan, conflicts)
+                self.assertLessEqual(misplaced_distance, manhattan_distance)
+                self.assertLessEqual(manhattan_distance, conflicts)
                 self.assertLessEqual(conflicts, self.distances[board])
 
     def test_astar_finds_reference_optimal_paths(self):
