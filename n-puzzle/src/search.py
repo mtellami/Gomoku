@@ -9,7 +9,6 @@ from itertools import count
 from .board import Board, Puzzle, swap_blank
 from .heuristics import HEURISTICS
 
-
 # Each mode supplies a primary priority and a tie-breaker. The frontier
 # then breaks any remaining ties by insertion order.
 SEARCH_PRIORITIES = {
@@ -21,6 +20,8 @@ SEARCH_PRIORITIES = {
 
 @dataclass(slots=True)
 class _SearchNode:
+    """Track a discovered board and the cheapest route found to it so far."""
+
     board: Board
     blank_index: int
     moves_from_start: int
@@ -30,16 +31,25 @@ class _SearchNode:
 
 @dataclass(slots=True)
 class SearchResult:
+    """Store the ordered solution from the starting board through the goal.
+
+    `selected` counts valid frontier selections, including the goal and any
+    reselected state. `peak_states` counts distinct boards retained in memory
+    at the search's peak.
+    """
+
     selected: int
     peak_states: int
     path: list[Board]
 
 
 def _zero_estimate(_puzzle: Puzzle, _board: Board) -> int:
+    """Give every board the same estimate for uniform-cost search."""
     return 0
 
 
 def _reconstruct_path(goal_node: _SearchNode) -> list[Board]:
+    """Follow predecessors back from the goal and return the boards start-first."""
     path = []
     node: _SearchNode | None = goal_node
     while node is not None:
@@ -52,6 +62,12 @@ def _reconstruct_path(goal_node: _SearchNode) -> list[Board]:
 def search(
     puzzle: Puzzle, start: Board, heuristic: str, strategy: str = "astar"
 ) -> SearchResult | None:
+    """Find a path from a valid starting board, or return None if it is unsolvable.
+
+    A* combines the moves made and the chosen heuristic. Uniform-cost search
+    uses only the moves made. Greedy search uses only the heuristic and can
+    return a longer path than either of the other strategies.
+    """
     if not puzzle.is_solvable(start):
         return None
 

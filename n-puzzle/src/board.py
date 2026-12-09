@@ -6,6 +6,7 @@ Board = tuple[int, ...]
 
 
 def snail_goal(size: int) -> Board:
+    """Return the row-major goal with tiles numbered clockwise toward the blank."""
     positions = []
     for start in range((size + 1) // 2):
         end = size - 1 - start
@@ -24,6 +25,7 @@ def snail_goal(size: int) -> Board:
 
 
 def _neighbor_indices(size: int, position: int) -> tuple[int, ...]:
+    """Return the in-bounds orthogonal neighbors of a flat board index."""
     row, column = divmod(position, size)
     neighbors = []
     if row > 0:
@@ -38,6 +40,7 @@ def _neighbor_indices(size: int, position: int) -> tuple[int, ...]:
 
 
 def swap_blank(board: Board, blank_index: int, neighbor: int) -> Board:
+    """Return a new board after sliding the given neighbor into the blank."""
     tiles = list(board)
     tiles[blank_index], tiles[neighbor] = tiles[neighbor], tiles[blank_index]
     return tuple(tiles)
@@ -47,6 +50,7 @@ class Puzzle:
     """A snail goal and the precomputed geometry for boards of one size."""
 
     def __init__(self, size: int):
+        """Precompute legal neighbors, cell coordinates, and goal locations."""
         self.size = size
         self.goal = snail_goal(size)
         self.neighbors = tuple(
@@ -62,6 +66,11 @@ class Puzzle:
         )
 
     def scramble(self, steps: int, seed: int | None) -> Board:
+        """Generate a solvable board by making random legal slides from the goal.
+
+        Skip immediate reversals. A seed makes the walk repeatable. The
+        shortest solution can be shorter than the number of slides taken.
+        """
         rng = random.Random(seed)
         tiles = list(self.goal)
         blank_index = self.goal_positions[0]

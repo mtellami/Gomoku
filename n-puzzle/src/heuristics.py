@@ -7,12 +7,14 @@ from .board import Board, Puzzle
 
 
 def misplaced(puzzle: Puzzle, board: Board) -> int:
+    """Count numbered tiles outside their goal cells."""
     return sum(
         tile != 0 and tile != goal_tile for tile, goal_tile in zip(board, puzzle.goal)
     )
 
 
 def manhattan(puzzle: Puzzle, board: Board) -> int:
+    """Sum the horizontal and vertical distances of numbered tiles to their goals."""
     distance = 0
     for tile, (row, column) in zip(board, puzzle.coordinates):
         if tile:
@@ -22,6 +24,7 @@ def manhattan(puzzle: Puzzle, board: Board) -> int:
 
 
 def _increasing_subsequence_length(values: list[int]) -> int:
+    """Return the length of the longest strictly increasing subsequence."""
     # tails[i] is the smallest final value of a subsequence of length i + 1.
     tails: list[int] = []
     for value in values:
@@ -34,6 +37,12 @@ def _increasing_subsequence_length(values: list[int]) -> int:
 
 
 def linear_conflict(puzzle: Puzzle, board: Board) -> int:
+    """Add the cost of clearing row and column conflicts to Manhattan distance.
+
+    Use the longest increasing subsequence in each goal row and column to
+    bound the number of tiles that can stay. Add two moves for each required
+    departure to account for leaving the line and returning to it.
+    """
     departures = 0
     for index in range(puzzle.size):
         row_start = index * puzzle.size

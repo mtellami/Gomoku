@@ -15,6 +15,10 @@ from .search import SEARCH_PRIORITIES, SearchResult, search
 
 
 def parse_board(lines: Iterable[str]) -> tuple[int, Board]:
+    """Read a board size and flattened tiles, ignoring blank lines and comments.
+
+    Raise ValueError for invalid dimensions or an invalid set of tiles.
+    """
     content = (line.partition("#")[0].split() for line in lines)
     rows = (tokens for tokens in content if tokens)
     header = next(rows, [])
@@ -49,10 +53,12 @@ def parse_board(lines: Iterable[str]) -> tuple[int, Board]:
 
 
 def _is_decimal(token: str) -> bool:
+    """Check whether a token consists entirely of ASCII digits."""
     return token.isascii() and token.isdecimal()
 
 
 def _animate_search(finished: Event) -> None:
+    """Cycle the loading dots on stderr until the search signals completion."""
     for dots in cycle((".", "..", "...")):
         print(f"\rSolving{dots:<3}", end="", file=sys.stderr, flush=True)
         if finished.wait(0.25):
@@ -62,6 +68,7 @@ def _animate_search(finished: Event) -> None:
 def _search_with_progress(
     puzzle: Puzzle, start: Board, heuristic: str, strategy: str
 ) -> SearchResult | None:
+    """Run the search and clear its interactive status line on exit."""
     if not sys.stderr.isatty() or os.environ.get("TERM") == "dumb":
         return search(puzzle, start, heuristic, strategy)
 
@@ -77,6 +84,11 @@ def _search_with_progress(
 
 
 def print_result(result: SearchResult, size: int) -> None:
+    """Print search metrics and animate the solution when it fits the terminal.
+
+    With redirected output or insufficient terminal space, list each board
+    using 0 for the blank tile.
+    """
     print(f"States selected: {result.selected}")
     print(f"Peak states in memory: {result.peak_states}")
     print(f"Moves: {len(result.path) - 1}")
@@ -103,6 +115,7 @@ def print_result(result: SearchResult, size: int) -> None:
 
 
 def main() -> int:
+    """Run the selected CLI command and return its process exit status."""
     parser = argparse.ArgumentParser(description=__doc__)
     commands = parser.add_subparsers(dest="command", required=True)
     solve = commands.add_parser("solve", help="read a starting board from a file")
