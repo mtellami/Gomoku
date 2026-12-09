@@ -1,39 +1,38 @@
-#include "record.hpp"
-#include "window.hpp"
+#include "persistence/record.hpp"
+#include "ui/window.hpp"
 
 #include <QApplication>
 #include <QDialog>
-#include <QDialogButtonBox>
 #include <QLabel>
 #include <QPushButton>
 #include <QTemporaryDir>
 #include <QTimer>
 #include <QtTest/QTest>
 #include <cstdlib>
+#include <functional>
 #include <iostream>
 
 using namespace gomoku;
 
 namespace {
 
-#define CHECK(condition) do { if (!(condition)) { \
-    std::cerr << __FILE__ << ':' << __LINE__ << ": " << #condition << '\n'; \
-    std::exit(1); } } while (false)
+#define CHECK(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::cerr << __FILE__ << ':' << __LINE__ << ": " << #condition << '\n';                          \
+            std::exit(1);                                                                                    \
+        }                                                                                                    \
+    } while (false)
 
-template<class Widget>
-Widget* child(Window& window, const char* name) {
+template <class Widget> Widget* child(Window& window, const char* name) {
     auto* widget = window.findChild<Widget*>(QString::fromLatin1(name));
     CHECK(widget);
     return widget;
 }
 
-QPushButton* button(Window& window, const char* name) {
-    return child<QPushButton>(window, name);
-}
+QPushButton* button(Window& window, const char* name) { return child<QPushButton>(window, name); }
 
-QString label(Window& window, const char* name) {
-    return child<QLabel>(window, name)->text();
-}
+QString label(Window& window, const char* name) { return child<QLabel>(window, name)->text(); }
 
 void waitFor(const std::function<bool()>& predicate, int maximum = 1200) {
     QElapsedTimer timer;
@@ -69,6 +68,24 @@ void records() {
     CHECK(loaded->session.seat(Stone::White) == 1);
     CHECK(loaded->session.replay(3).phase() == Phase::SecondChoice);
     CHECK(loaded->session.eventCount() == 5);
+    CHECK(encodeRecord(Session{}, 0) == R"({"events":[]})");
+    const auto legacy = decodeRecord(
+        R"({"version":1,"mode":2,"opening":0,"clock":0,"humanSeat":0,)"
+        R"("captures":true,"endgameCapture":true,"doubleThree":true,"elapsed":0,"events":[[0,180,0]]})",
+        error);
+    CHECK(legacy && legacy->session.settings().mode == Mode::Spectator);
+    CHECK(legacy->session.lastMove() == center);
+    CHECK(encodeRecord(legacy->session, legacy->elapsed) == R"({"events":[[0,180,0]],"mode":2})");
+
+    Settings custom;
+    custom.humanSeat = 1;
+    custom.rules.captures = false;
+    const auto compact = encodeRecord(Session(custom), 0);
+    CHECK(compact == R"({"captures":false,"events":[],"humanSeat":1})");
+    const auto restored = decodeRecord(compact, error);
+    CHECK(restored && restored->session.settings().humanSeat == 1);
+    CHECK((restored->session.settings().rules == Rules{false, false, true}));
+    CHECK(!decodeRecord(R"({"events":[],"clock":null})", error));
     CHECK(!decodeRecord("invalid", error));
     auto corrupt = encodeRecord(game, 181);
     corrupt.replace("[0,181,400]", "[0,180,400]");
@@ -118,14 +135,14 @@ void computerAndRestart() {
     auto* board = child<QWidget>(window, "board");
     QTest::keyClick(board, Qt::Key_Return);
     CHECK(label(window, "state").contains("White"));
-    waitFor([&] { return label(window, "aiTime") != "AI time  0 ms"; });
+    waitFor([&] { return label(window, "aiTime") != "0 ms"; });
 
     QTimer::singleShot(0, [] {
         auto* dialog = qobject_cast<QDialog*>(QApplication::activeModalWidget());
         CHECK(dialog);
-        auto* controls = dialog->findChild<QDialogButtonBox*>();
-        CHECK(controls);
-        QTest::mouseClick(controls->button(QDialogButtonBox::Ok), Qt::LeftButton);
+        auto* start = dialog->findChild<QPushButton*>("startGame");
+        CHECK(start);
+        QTest::mouseClick(start, Qt::LeftButton);
     });
     QTest::mouseClick(button(window, "newGame"), Qt::LeftButton);
     CHECK(label(window, "state").contains("Black"));

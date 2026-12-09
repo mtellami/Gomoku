@@ -1,15 +1,20 @@
 #pragma once
 
-#include "session.hpp"
+#include "ai/computer_player.hpp"
+#include "core/session.hpp"
 
 #include <QElapsedTimer>
 #include <QWidget>
+#include <array>
+#include <cstdint>
 #include <mutex>
 #include <optional>
 #include <thread>
+#include <vector>
 
 class QLabel;
 class QPushButton;
+class QTableWidget;
 class QTimer;
 
 namespace gomoku {
@@ -17,12 +22,12 @@ namespace gomoku {
 class BoardWidget;
 
 class Window : public QWidget {
-public:
+  public:
     explicit Window(Settings initial = {}, int searchBudget = 450);
     ~Window() override;
 
-private:
-    enum class Job { None, Move, Hint };
+  private:
+    enum class Job : std::uint8_t { None, Move, Hint };
 
     Session game_;
     std::optional<Session> replay_;
@@ -42,9 +47,18 @@ private:
     Job job_ = Job::None;
 
     BoardWidget* board_;
+    QLabel* stateTag_;
     QLabel* state_;
-    QLabel* captures_;
-    QLabel* clock_;
+    QLabel* stateDetail_;
+    std::array<QLabel*, 2> playerStone_;
+    std::array<QLabel*, 2> playerName_;
+    std::array<QLabel*, 2> playerDetail_;
+    QTableWidget* moves_;
+    QLabel* moveCount_;
+    QLabel* emptyMoves_;
+    std::vector<int> moveEvents_;
+    int listedEvents_ = 0;
+    int highlightedMove_ = -1;
     QLabel* aiTime_;
     QLabel* feedback_;
     QLabel* debug_;
@@ -57,13 +71,16 @@ private:
     QPushButton* previousButton_;
     QPushButton* nextButton_;
     QPushButton* liveButton_;
-    QPushButton* saveButton_;
+    QPushButton* rematchButton_;
     QTimer* pulse_;
 
+    void buildUi();
     void tick();
     void refresh();
+    void refreshMoves();
+    void refreshPlayers(const Session& visible);
     void setFeedback(const QString& text);
-    void startGame(Session game, int elapsed = 0);
+    void startGame(const Session& game, int elapsed = 0);
     void chooseGame();
     void place(Cell cell);
     void perform(Action action);

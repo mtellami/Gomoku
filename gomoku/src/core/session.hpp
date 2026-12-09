@@ -1,19 +1,19 @@
 #pragma once
 
-#include "search.hpp"
+#include "core/position.hpp"
 
 #include <array>
 #include <bitset>
-#include <stop_token>
+#include <cstdint>
 #include <string_view>
 
 namespace gomoku {
 
-enum class Mode : int { Computer, Hotseat, Spectator };
-enum class Opening : int { Standard, Pro, Swap, Swap2 };
-enum class Phase : int { Play, FirstStones, SecondChoice, ExtraStones, FirstChoice };
-enum class TimeControl : int { Untimed, FiveMinutes, TenPlusFive };
-enum class ActionKind : int { Place, TakeBlack, TakeWhite, AddStones, Timeout };
+enum class Mode : std::uint8_t { Computer, Hotseat, Spectator };
+enum class Opening : std::uint8_t { Standard, Pro, Swap, Swap2 };
+enum class Phase : std::uint8_t { Play, FirstStones, SecondChoice, ExtraStones, FirstChoice };
+enum class TimeControl : std::uint8_t { Untimed, FiveMinutes, TenPlusFive };
+enum class ActionKind : std::uint8_t { Place, TakeBlack, TakeWhite, AddStones, Timeout };
 
 struct Settings {
     Rules rules;
@@ -36,7 +36,7 @@ struct Event {
 constexpr int historyCapacity = 512;
 
 class Session {
-public:
+  public:
     explicit Session(Settings settings = {});
 
     const Settings& settings() const { return settings_; }
@@ -60,7 +60,7 @@ public:
     const Event& event(int index) const { return events_[index]; }
     Session replay(int count) const;
 
-private:
+  private:
     Settings settings_;
     Position position_;
     Phase phase_ = Phase::Play;
@@ -71,12 +71,5 @@ private:
     std::array<Event, historyCapacity> events_{};
     int eventCount_ = 0;
 };
-
-struct Decision {
-    Action action;
-    SearchResult search;
-};
-
-Decision computerDecision(const Session& session, int budgetMs, std::stop_token stop = {});
 
 } // namespace gomoku

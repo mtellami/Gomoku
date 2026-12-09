@@ -1,7 +1,10 @@
-#include "search.hpp"
+#include "ai/search.hpp"
+
+#include "core/pro_opening.hpp"
 
 #include <algorithm>
 #include <cmath>
+#include <new>
 #include <vector>
 
 namespace gomoku {
@@ -12,7 +15,7 @@ int evaluate(const Position& position, Stone perspective) {
     int score = position.board.evaluation(perspective) + 36 * (captured - lost);
     if (position.rules.captures) {
         score += 48 * (position.board.captureOptions(perspective) -
-                      position.board.captureOptions(other(perspective)));
+                       position.board.captureOptions(other(perspective)));
         score += (captured >= 8 ? 160 : 0) - (lost >= 8 ? 160 : 0);
     }
     if (position.pending != Stone::Empty)
@@ -24,7 +27,7 @@ namespace {
 
 using Clock = std::chrono::steady_clock;
 constexpr int mate = 1000000;
-constexpr std::size_t tableSize = 1 << 16;
+constexpr std::size_t tableSize = std::size_t{1} << 16;
 
 enum class Bound : std::uint8_t { Empty, Exact, Lower, Upper };
 
@@ -55,13 +58,11 @@ int mateFromTable(int score, int ply) {
     return score;
 }
 
-int mateToTable(int score, int ply) {
-    return mateFromTable(score, -ply);
-}
+int mateToTable(int score, int ply) { return mateFromTable(score, -ply); }
 
 class Search {
-public:
-    Search(const SearchOptions& options, std::stop_token stop)
+  public:
+    Search(const SearchOptions& options, const std::stop_token& stop)
         : options_(options), stop_(stop), table_(options.memory), deadline_(started_ + options.budget) {}
 
     SearchResult run(Position& position) {
@@ -80,6 +81,7 @@ public:
                 result.tableAvailable = true;
             } catch (const std::bad_alloc&) {
                 // The search can continue with bounded stack storage alone.
+                result.tableAvailable = false;
             }
         }
 
@@ -108,7 +110,7 @@ public:
         return result;
     }
 
-private:
+  private:
     const SearchOptions& options_;
     std::stop_token stop_;
     std::pmr::vector<Entry> table_;
@@ -122,17 +124,15 @@ private:
         return aborted_;
     }
 
-    int openingStage(int ply) const {
-        return options_.proPlacements < 0 ? -1 : options_.proPlacements + ply;
-    }
+    int openingStage(int ply) const { return options_.proPlacements < 0 ? -1 : options_.proPlacements + ply; }
 
-    bool stageAllows(Cell cell, int ply) const {
-        return proAllows(cell, openingStage(ply));
-    }
+    bool stageAllows(Cell cell, int ply) const { return proAllows(cell, openingStage(ply)); }
 
     std::uint64_t lookupKey(const Position& position, int ply) const {
         constexpr std::array<std::uint64_t, 3> openingKeys{
-            0x03ff52c2d207f173ULL, 0x93ddf5c0c344dcadULL, 0xc19d0aa3cacbf38dULL,
+            0x03ff52c2d207f173ULL,
+            0x93ddf5c0c344dcadULL,
+            0xc19d0aa3cacbf38dULL,
         };
         const int stage = openingStage(ply);
         return stage >= 0 && stage < 3 ? position.key() ^ openingKeys[stage] : position.key();
@@ -147,8 +147,8 @@ private:
     bool possibleWin(const Position& position, Cell cell, Stone stone) const {
         const int required = 10 - position.captured[color(stone)];
         return position.board.makesFive(cell, stone) ||
-            (position.rules.captures && position.board.neighbors(cell) >= required &&
-             position.board.capturesAt(cell, stone).count >= required);
+               (position.rules.captures && position.board.neighbors(cell) >= required &&
+                position.board.capturesAt(cell, stone).count >= required);
     }
 
     bool hasImmediateWin(Position& position, int ply) {
@@ -193,8 +193,7 @@ private:
             if (board.count() == 0 && cell != center)
                 continue;
 
-            int score = 8 * board.neighbors(cell)
-                - std::abs(row - side / 2) - std::abs(col - side / 2);
+            int score = 8 * board.neighbors(cell) - std::abs(row - side / 2) - std::abs(col - side / 2);
             score += (attack.five ? 240000 : 0) + (defense.five ? 180000 : 0);
             score += 3000 * attack.fours + 2600 * defense.fours;
             score += 460 * attack.threes + 410 * defense.threes;
@@ -208,7 +207,8 @@ private:
                 score += 190000;
             if (cell == preferred)
                 score += 1000000;
-            list.moves[list.count++] = {cell, score, attack.five || defense.five || captureWin || captureLoss};
+            list.moves[list.count++] = {cell, score,
+                                        attack.five || defense.five || captureWin || captureLoss};
         }
 
         if (list.count == 0) {
@@ -220,14 +220,14 @@ private:
         std::sort(list.moves.begin(), list.moves.begin() + list.count,
                   [](const Candidate& first, const Candidate& second) {
                       return first.priority == second.priority ? first.cell < second.cell
-                                                                 : first.priority > second.priority;
+                                                               : first.priority > second.priority;
                   });
         return list;
     }
 
     int negamax(Position& position, int depth, int alpha, int beta, int ply, Cell& bestMove) {
         ++nodes_;
-        if ((nodes_ & 15) == 0 && expired())
+        if (nodes_ % 16 == 0 && expired())
             return 0;
         if (position.outcome != Outcome::Playing) {
             if (position.outcome == Outcome::Draw)
@@ -248,8 +248,7 @@ private:
             preferred = cached->move;
             if (ply != 0 && cached->depth >= depth) {
                 const int score = mateFromTable(cached->score, ply);
-                if (cached->bound == Bound::Exact ||
-                    (cached->bound == Bound::Lower && score >= beta) ||
+                if (cached->bound == Bound::Exact || (cached->bound == Bound::Lower && score >= beta) ||
                     (cached->bound == Bound::Upper && score <= alpha))
                     return score;
             }
@@ -279,7 +278,7 @@ private:
             const bool possibleFinish = candidate.finish;
             if (!threatened && !possibleFinish && quiet >= quietLimit)
                 continue;
-            if ((i & 31) == 0 && expired())
+            if (i % 32 == 0 && expired())
                 return 0;
 
             MoveUndo undo;
@@ -323,8 +322,8 @@ private:
             best = threatened ? ply + (pending ? 1 : 2) - mate : 0;
         bestMove = chosen;
         if (cached) {
-            const Bound bound = best <= originalAlpha ? Bound::Upper
-                : (best >= beta ? Bound::Lower : Bound::Exact);
+            const Bound bound =
+                best <= originalAlpha ? Bound::Upper : (best >= beta ? Bound::Lower : Bound::Exact);
             *cached = {key, mateToTable(best, ply), chosen, depth, bound};
         }
         return best;
@@ -340,8 +339,8 @@ private:
             result.variation[result.variationLength++] = move;
             const auto key = lookupKey(position, result.variationLength);
             const Entry* next = entry(key);
-            if (!next || next->key != key || next->bound == Bound::Empty ||
-                !validCell(next->move) || !stageAllows(next->move, result.variationLength))
+            if (!next || next->key != key || next->bound == Bound::Empty || !validCell(next->move) ||
+                !stageAllows(next->move, result.variationLength))
                 break;
             move = next->move;
         }
@@ -350,7 +349,7 @@ private:
 
 } // namespace
 
-SearchResult findMove(Position position, const SearchOptions& options, std::stop_token stop) {
+SearchResult findMove(Position position, const SearchOptions& options, const std::stop_token& stop) {
     return Search(options, stop).run(position);
 }
 

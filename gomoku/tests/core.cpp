@@ -1,6 +1,7 @@
-#include "game.hpp"
-#include "search.hpp"
-#include "session.hpp"
+#include "ai/computer_player.hpp"
+#include "ai/search.hpp"
+#include "core/position.hpp"
+#include "core/session.hpp"
 
 #include <cstdlib>
 #include <iostream>
@@ -12,9 +13,13 @@ using namespace std::chrono_literals;
 
 namespace {
 
-#define CHECK(condition) do { if (!(condition)) { \
-    std::cerr << __FILE__ << ':' << __LINE__ << ": " << #condition << '\n'; \
-    std::exit(1); } } while (false)
+#define CHECK(condition)                                                                                     \
+    do {                                                                                                     \
+        if (!(condition)) {                                                                                  \
+            std::cerr << __FILE__ << ':' << __LINE__ << ": " << #condition << '\n';                          \
+            std::exit(1);                                                                                    \
+        }                                                                                                    \
+    } while (false)
 
 Cell at(int row, int column) { return row * side + column; }
 
@@ -176,12 +181,13 @@ void endgameRules() {
 
 void lineCacheMatchesBoard() {
     Position position;
-    std::mt19937 generator(333);
+    // Reuse the same board sequence so cache failures can be reproduced.
+    std::mt19937 generator(333); // NOLINT(bugprone-random-generator-seed)
     for (int sample = 0; sample < 400; ++sample) {
-        const Cell changed = generator() % area;
+        const auto changed = static_cast<Cell>(generator() % area);
         position.board.set(changed, static_cast<Stone>(generator() % 3));
         for (int probe = 0; probe < 8; ++probe) {
-            const Cell cell = generator() % area;
+            const auto cell = static_cast<Cell>(generator() % area);
             if (position.board.at(cell) != Stone::Empty)
                 continue;
             for (Stone color : {Stone::Black, Stone::White}) {
@@ -346,8 +352,8 @@ void benchmark() {
     for (const Fixture& fixture : {empty, corner, early, opening, middle, defense, endgame, capture, five}) {
         const auto start = std::chrono::steady_clock::now();
         const auto result = findMove(fixture.position);
-        const double ms = std::chrono::duration<double, std::milli>(
-            std::chrono::steady_clock::now() - start).count();
+        const double ms =
+            std::chrono::duration<double, std::milli>(std::chrono::steady_clock::now() - start).count();
         CHECK(fixture.position.legal(result.move) == Error::None);
         CHECK(fixture.expected < 0 || result.move == fixture.expected);
         const int row = result.move / side;

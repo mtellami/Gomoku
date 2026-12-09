@@ -1,6 +1,6 @@
 #pragma once
 
-#include "game.hpp"
+#include "core/position.hpp"
 
 #include <array>
 #include <chrono>
@@ -30,6 +30,6 @@ struct SearchResult {
 };
 
 int evaluate(const Position& position, Stone perspective);
-SearchResult findMove(Position position, const SearchOptions& options = {}, std::stop_token stop = {});
+SearchResult findMove(Position position, const SearchOptions& options = {}, const std::stop_token& stop = {});
 
 } // namespace gomoku

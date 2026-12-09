@@ -11,9 +11,21 @@ make
 ./Gomoku
 make test
 make benchmark
+make format
+make lint
 ```
 
+`make format` runs clang-format in place on C++ sources and headers. `make lint` runs clang-tidy on the application and tests using the same Qt include flags as the build.
+
 The game opens in human vs. computer mode. Use **New game** to choose two players, an opening, or custom rules. Place stones by clicking an intersection or by using the arrow keys and Enter. In two-player mode, **Suggest move** marks a legal move for the current player. The AI timer updates during the search and shows the elapsed time afterward. **Search details** shows the completed depth, nodes, evaluation, and principal variation.
+
+## Code layout
+
+- `src/core/` holds the board, move rules and undo, and the match session with openings, clocks, and replay.
+- `src/ai/` evaluates positions, searches for moves, and chooses actions for the current session phase.
+- `src/ui/` contains the Qt window, the board widget, and the New Game dialog.
+- `src/persistence/` reads and writes `.gomoku` records.
+- `tests/` covers the core and AI without Qt, with a separate Qt suite for records and gameplay.
 
 ## Rules for the project
 

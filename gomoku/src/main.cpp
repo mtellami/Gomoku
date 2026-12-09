@@ -1,4 +1,4 @@
-#include "window.hpp"
+#include "ui/window.hpp"
 
 #include <QApplication>
 #include <QStyleFactory>
@@ -8,7 +8,7 @@
 namespace {
 
 class Application : public QApplication {
-public:
+  public:
     using QApplication::QApplication;
 
     bool notify(QObject* receiver, QEvent* event) override {
